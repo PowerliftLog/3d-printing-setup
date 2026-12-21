@@ -1,0 +1,6 @@
+{
+  "require_closed": true,
+  "expected_components": 1,
+  "expected_dimensions": [0, 0, 0],
+  "dimension_tolerance": 0.1
+}
