@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "build123d": {
+      "command": "uv",
+      "args": ["tool", "run", "--python", "3.12", "build123d-mcp@0.3.93"]
+    },
+    "mesh-repair": {
+      "command": "uvx",
+      "args": ["--python", "3.12", "--from", "mesh-repair-mcp==0.5.0", "mesh-repair-mcp", "--cad", "--workspace", ".mesh-repair-workspace"]
+    }
+  }
+}

@@ -1,7 +1,10 @@
-# 3D printing workspace (rules for Claude)
+# 3D printing workspace (rules for the AI assistant)
 
-Copy this file to the top of your 3D printing folder as `CLAUDE.md` and edit it for your setup.
-Claude Code reads it automatically at the start of every session in this folder.
+Copy this file to the top of your 3D printing folder and edit it for your setup:
+- **Codex (OpenAI):** save it as `AGENTS.md`. Codex reads it automatically.
+- **Claude Code:** also create `CLAUDE.md` containing the single line `@AGENTS.md` (Claude Code reads
+  CLAUDE.md and that line pulls in AGENTS.md), so both tools share one rules file.
+- **ChatGPT / Claude in a browser:** paste it into the project's instructions (see SETUP_GUIDE.md section 9).
 
 ## How projects are organized
 

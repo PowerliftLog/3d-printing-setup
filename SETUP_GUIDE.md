@@ -1,8 +1,8 @@
 # 3D Printing Setup Guide: design, slice, calibrate, repeat
 
-This is the setup I use to design my own parts and get them printing right, written up so you can copy whatever is useful. It covers the printer and slicer settings, the CAD tools, how I calibrate a new filament, the design rules I learned the hard way, and how I use Claude (an AI assistant) to do most of the modeling and checking.
+This is the setup I use to design my own parts and get them printing right, written up so you can copy whatever is useful. It covers the printer and slicer settings, the CAD tools, how I calibrate a new filament, the design rules I learned the hard way, and how I use an AI assistant (Claude Code; Codex or ChatGPT work too) to do most of the modeling and checking.
 
-Everything here was tested on my machine. Your printer, nozzle and spool will be a bit different, so treat my numbers as a starting point and run your own calibration (section 5).
+Everything here was tested on my machine, a Bambu Lab A1. **If you have a different printer, read section 10 first:** the tools, design rules and calibration method all carry over, but the profile files and my calibration numbers don't.
 
 **What's in this folder**
 
@@ -10,9 +10,9 @@ Everything here was tested on my machine. Your printer, nozzle and spool will be
 |---|---|
 | `SETUP_GUIDE.md` | This guide |
 | `profiles/` | Bambu Studio profiles (printer, filament, process) as JSON |
-| `tools/` | Small helper scripts: mesh cleanup, pre-slice checks, profile flattener |
+| `tools/` | Small helper scripts: mesh cleanup, pre-slice checks, profile flattener, stress comparison (`tools/fea/`) |
 | `profiles/README.md` | Which profile file is which |
-| `claude/CLAUDE_TEMPLATE.md` | A starter instruction file for running your own projects with Claude |
+| `ai/` | Rules template, skills and plug-in configs for Claude Code, Codex or ChatGPT (see `ai/README.md`) |
 
 ---
 
@@ -38,6 +38,7 @@ Everything here was tested on my machine. Your printer, nozzle and spool will be
 | **build123d** (Python CAD) | https://build123d.readthedocs.io | `pip install build123d` in its own virtual environment (section 7.2). Latest is 0.15, needs Python 3.12+ |
 | **VS Code + OCP CAD Viewer** | VS Code Marketplace, "OCP CAD Viewer" | Live 3D preview of build123d parts. The extension has a "Quickstart build123d" button |
 | **ScanRuler** | https://scanruler.com | Runs in the browser, nothing to install |
+| **Codex** (optional, AI assistant) | https://developers.openai.com/codex | Comes with ChatGPT paid plans. CLI, VS Code extension or desktop app |
 | **Claude Code** (optional, AI assistant) | https://code.claude.com/docs/en/setup | Needs a paid Claude plan. Mac: `curl -fsSL https://claude.ai/install.sh \| bash`. Windows PowerShell: `irm https://claude.ai/install.ps1 \| iex`. There's also a desktop app if you'd rather not use a terminal |
 
 ---
@@ -101,7 +102,7 @@ Left at stock on purpose: 0.20 mm layers, classic wall generator, seam aligned, 
 
 - **No brims by default, especially with PETG.** A brim on a PETG part fuses to the part and leaves a rough edge. Add one only after a part has actually curled or lifted off the plate.
 - **Load the STL into a new project, not an old sliced `.3mf`.** Opening an old project file (especially one made by the command line) can flip the app back to "Default Filament / Default Setting / PLA" and even overwrite your saved defaults when you quit.
-- **Check the sliced file every time.** After slicing, confirm the printer is the hardened-steel preset, the plate is Textured PEI, and the filament matches the spool actually loaded. A 10-second check beats a ruined print. (Claude does this check for me by reading the sliced G-code header.)
+- **Check the sliced file every time.** After slicing, confirm the printer is the hardened-steel preset, the plate is Textured PEI, and the filament matches the spool actually loaded. A 10-second check beats a ruined print. (My AI assistant does this check for me by reading the sliced G-code header.)
 - **Set the app's defaults** so a new project opens as your printer + your usual filament + Textured PEI. Edit Bambu Studio's settings only while the app is closed; it rewrites its config when it quits.
 - **Pressure advance on the A1:** the printer uses the K value stored for the filament slot on the printer, not the value in the slice. (The K in my filament JSON is just a reference; the number that matters is the one saved on the printer.) Save your calibrated K as a named profile on the printer (Device tab, filament slot, edit) and turn **off** "Flow Dynamics Calibration" in the print dialog so it doesn't overwrite it.
 - **Print one part as a fit check before a full plate**, and don't put two small detailed parts on one plate if quality matters (more travel = more strings).
@@ -195,7 +196,7 @@ Rule of thumb: **every part must be watertight with exactly 1 body** before it g
 
 - **Blender** (free) renders nice pictures for publishing a model.
 - **mesh2cad** (on PyPI): turns a *simple* flat bracket or plate STL back into an editable script with named dimensions. It failed on everything with curves or fillets; use ScanRuler for those.
-- A rough **stress comparison** (voxel FEA) is useful to compare two designs, but it's not a pass/fail strength rating.
+- **Stress comparison** (`tools/fea/`): `fea_example.py part_a.stl part_b.stl` fixes the bottom of each part, pushes sideways on the top, and prints how far it bends and the peak stress, so you can see which version is stiffer and where it's weakest. About 1-2 minutes per part. It's for comparing designs, not a pass/fail strength rating (no layer-bond, impact or fatigue model). Needs `pip install numpy scipy numba vtk`. `voxel_fea.py` run by itself checks the solver against textbook beam theory.
 
 ---
 
@@ -226,14 +227,25 @@ Rule of thumb: **every part must be watertight with exactly 1 body** before it g
 
 ---
 
-## 9. How I use Claude for this
+## 9. Using an AI assistant (Claude, Codex or ChatGPT)
 
-I use **Claude Code** (Anthropic's coding assistant) with my 3D printing folder. It writes and edits the OpenSCAD / build123d code, renders pictures for me to review, runs the checks above, and slices or loads parts into Bambu Studio for me to look at. **I always press Print myself.**
+I use **Claude Code** with my 3D printing folder. It writes and edits the OpenSCAD / build123d code, renders pictures for me to review, runs the checks above, and slices or loads parts into Bambu Studio for me to look at. **I always press Print myself.** Everything in this section works the same with **OpenAI Codex**, and most of it with plain ChatGPT. Setup files for each are in `ai/` (see `ai/README.md`).
+
+**Which one to use**
+
+| Tool | What it can do | Setup |
+|---|---|---|
+| **Claude Code** (Anthropic, paid plan) | Works directly in your folder: edits files, runs OpenSCAD/Python/slicer, renders, checks | Rules in `CLAUDE.md`, skills in `.claude/skills/`, plug-ins in `.mcp.json` |
+| **Codex** (OpenAI, included with ChatGPT paid plans) | Same idea: an agent that works in your folder and runs commands | Rules in `AGENTS.md`, skills in `.agents/skills/`, plug-ins in `~/.codex/config.toml` |
+| **ChatGPT or Claude in the browser/app** | Can't touch your files or run tools. It writes the OpenSCAD/Python code and you paste it in, run it, and send back screenshots and measurements | Make a Project, paste `ai/AGENTS_TEMPLATE.md` into its instructions, and upload `SETUP_GUIDE.md` as a project file |
+
+To share one rules file between Claude Code and Codex: keep the rules in `AGENTS.md`, and make `CLAUDE.md` a one-line file that says `@AGENTS.md`.
 
 **Folder layout**
 ```
 3D Printing/
-  CLAUDE.md          <- rules for the whole workspace (Claude reads it automatically)
+  AGENTS.md          <- rules for the whole workspace (Codex reads it; CLAUDE.md points to it)
+  CLAUDE.md          <- one line: @AGENTS.md
   profiles/          <- shared slicer profiles
   tools/             <- shared scripts
   calibration/       <- filament calibration notes + test files
@@ -244,29 +256,52 @@ I use **Claude Code** (Anthropic's coding assistant) with my 3D printing folder.
 ```
 
 **What makes it work**
-- **`CLAUDE.md` at the top level** holds the standing rules: printer and nozzle, which presets to use, "no brims", "never press Print", "ask before loading a print", "check the sliced profile". A starter version is in `claude/CLAUDE_TEMPLATE.md`. Edit it for your printer.
-- **One `HANDOFF.md` per project.** Every session reads it first and adds to its log before stopping. That way a new chat picks up exactly where the last one ended: which coupon won, what you measured, what's next.
-- **Show, then ask.** For every new version, Claude renders it and runs the checks, and I look before anything gets printed.
-- **Give it real numbers.** Calipers readings, photos of the fit, and "too tight / too loose / perfect" for each coupon get you to a good part in 2-3 rounds.
+- **A top-level rules file** holds the standing rules: printer and nozzle, which presets to use, "no brims", "never press Print", "ask before loading a print", "check the sliced profile". A starter version is `ai/AGENTS_TEMPLATE.md`. Edit it for your printer.
+- **One `HANDOFF.md` per project.** Every session reads it first and adds to its log before stopping. That way a new chat picks up exactly where the last one ended: which coupon won, what you measured, what's next. (This matters even more with ChatGPT in the browser: paste the HANDOFF at the start of a new chat.)
+- **Show, then ask.** For every new version, the assistant renders it and runs the checks, and you look before anything gets printed.
+- **Give it real numbers.** Caliper readings, photos of the fit, and "too tight / too loose / perfect" for each coupon get you to a good part in 2-3 rounds.
 - **Lock decisions.** When a fit or setting is final, say so and have it written in the HANDOFF as locked, so later sessions don't "improve" it.
-- **Optional add-ons** I use: an MCP server (a plug-in that gives Claude extra tools) for build123d ([build123d-mcp](https://github.com/pzfreo/build123d-mcp)) that lets Claude build, measure and render parts step by step, and `mesh-repair-mcp` (on PyPI) for mesh checks. Both are set up in a `.mcp.json` file in the workspace folder and run through `uv`.
+- **Plug-ins (MCP servers)** give the assistant extra tools: [build123d-mcp](https://github.com/pzfreo/build123d-mcp) lets it build, measure and render build123d parts step by step, and `mesh-repair-mcp` (on PyPI) checks and repairs meshes. Ready-made configs: `ai/mcp/claude.mcp.json` and `ai/mcp/codex.config.toml`. Both run through `uv`.
+- **Skills** are instruction packs the assistant loads when a task matches. `ai/skills/` has four for the build123d loop (model, edit, repair, drawing) and six engineering ones: design-for-manufacturing review, FDM printability on a STEP, tolerance stack-up for fit chains, quick FEA, bolt/pin sizing and material selection. Claude Code and Codex use the same skill format; copy the folders where `ai/README.md` says.
 
 A good first prompt for a new part: *"New project: a [what it is] that fits [what it attaches to]. Here are my measurements, with a photo: A = ..., B = .... Make a folder and HANDOFF.md, model it in OpenSCAD, render it, and make three fit coupons at -0.1 / 0 / +0.1 mm on the critical width."*
 
 ---
 
-## 10. Good references
+## 10. Using a different printer
+
+My profiles are for a Bambu Lab A1. Most of this guide still applies to any FDM printer. Here's what carries over and what you redo.
+
+**Carries over unchanged**
+- All the CAD tools and helper scripts (section 7). They don't care what printer you have.
+- The design rules (section 8): fit coupons, crush ribs, teardrop holes, minimum 0.85 mm walls in CF, no floating islands.
+- The calibration *method* (section 5): pressure advance, temperature tower, flow rate, check cube, in that order.
+- The *ideas* behind "PETG-CF Fine" (section 4.2): more walls, gyroid infill, slow outer walls, lower acceleration, avoid crossing walls, no brim. Apply the same changes to your printer's stock 0.20 mm profile.
+
+**Redo for your printer**
+- **Profiles:** don't import my JSON files for another printer. Start from your slicer's own preset for your printer and filament, then make the changes from the tables. My JSONs are only a reference for values.
+- **Calibration numbers:** your K, flow ratio and temperature come from your own tests. Mine (K 0.025, flow 0.95, 255 °C) only fit my printer and spool.
+- **Slicer:** Bambu printers use Bambu Studio. Prusa printers use PrusaSlicer. Most others (Creality, Elegoo, Anycubic, Voron, Qidi, Sovol, Flashforge and so on) work well in **OrcaSlicer**: free, with built-in calibration tests (temperature tower, flow, pressure advance, retraction, max volumetric speed), and the same setting names as Bambu Studio.
+- **Pressure advance** goes by different names: *Pressure Advance* (Klipper, Bambu) or *Linear Advance* (Marlin, Prusa). Same idea.
+- **Nozzle:** CF/GF filaments need a hardened nozzle on any printer.
+- **Plate:** use whatever plate your printer has. The glue-stick release layer for PETG works on any PEI sheet.
+- **Bambu-only notes** in section 4.4 (where the A1 stores K, Studio's config file) don't apply elsewhere.
+
+---
+
+## 11. Good references
 
 - Bambu Lab filament guide: https://wiki.bambulab.com/en/general/filament-guide-material-table
 - Prusa guide to composite (CF/GF) filaments: https://help.prusa3d.com/article/composite-materials-filled-with-carbon-kevlar-or-glass_167387
 - OpenSCAD: https://openscad.org · BOSL2: https://github.com/BelfrySCAD/BOSL2
 - build123d docs: https://build123d.readthedocs.io
 - ScanRuler: https://scanruler.com (source: https://github.com/CNCKitchen/scanruler)
-- Claude Code: https://claude.com/claude-code
+- Claude Code: https://claude.com/claude-code · Codex: https://developers.openai.com/codex
+- OrcaSlicer (most non-Bambu printers): https://github.com/SoftFever/OrcaSlicer
 
 ---
 
-## 11. Glossary
+## 12. Glossary
 
 - **Watertight / manifold:** the mesh is a fully closed skin with no holes or doubled edges. Slicers need this to know what's inside the part.
 - **Body:** one separate solid. A part should be exactly 1 body; 2 means something isn't connected.
